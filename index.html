@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Security Validation Interface (Single File)</title>
+    
+    <!-- CSS (Presentation/Styling) goes here within the <style> tags -->
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #2c3e50; /* Primary Page Background Color */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .auth-container {
+            background-color: #ffffff;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            width: 450px;
+        }
+
+        .logo-placeholder {
+            width: 100%;
+            padding: 20px 0;
+            background-color: #34495e;
+            color: white;
+            font-weight: bold;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            font-size: 1.5em;
+        }
+
+        h1 { color: #2c3e50; margin-bottom: 10px; }
+        p { color: #555; }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #34495e;
+            text-align: left;
+        }
+
+        input, input[type="password"] {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        /* Password Strength Meter Styles */
+        #password-strength { font-size: 0.8em; margin-top: -15px; margin-bottom: 15px; text-align: left; padding-left: 5px; }
+
+        /* File Input Styles */
+        input[type="file"] { display: none; }
+        .custom-file-upload {
+            border: 1px solid #ccc;
+            display: inline-block;
+            padding: 10px 20px;
+            cursor: pointer;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+
+        #fileDetails {
+            text-align: left;
+            margin-top: 15px;
+            background-color: #f9f9f9;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        button {
+            padding: 10px 15px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 20px;
+            font-size: 1em;
+            width: auto;
+            transition: background-color 0.3s;
+        }
+
+        button:hover { background-color: #2980b9; }
+
+        button.back-button { background-color: #95a5a6; margin-left: 10px; }
+
+        #status-message {
+            margin-top: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+
+        /* Status Classes for Security Feedback */
+        .status-idle { background-color: #eaf2f8; color: #3498db; }
+        .status-weak { color: #e74c3c; }
+        .status-medium { color: #f39c12; }
+        .status-strong { color: #27ae60; }
+        .status-processing { background-color: #fbf3d5; color: #f39c12; }
+        .status-success { background-color: #d4edda; color: #155724; }
+        .status-fail { background-color: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+
+    <!-- HTML (Structure/Content) goes here -->
+    <div class="auth-container">
+        <div class="logo-placeholder">
+            🛡️ Project Interface 🛡️
+        </div>
+        
+        <div id="stage-login">
+            <h1>User Authentication</h1>
+            <p>Stage 1: Verify identity and password strength.</p>
+
+            <label for="userId">User ID:</label>
+            <input type="text" id="userId" placeholder="Enter User ID">
+
+            <label for="password">Password Check:</label>
+            <input type="password" id="password" placeholder="Enter a strong password" oninput="checkPasswordStrength()">
+            <p id="password-strength">Strength: N/A</p>
+            
+            <button onclick="goToNextStage()">Next (File Analysis)</button>
+        </div>
+
+        <div id="stage-file-upload" style="display: none;">
+            <h1>File Security Analysis</h1>
+            <p>Stage 2: Select a file for detailed security checks.</p>
+            
+            <input type="file" id="fileInput" onchange="processFileSelection()">
+            <label for="fileInput" class="custom-file-upload">Choose File</label>
+            
+            <div id="fileDetails" style="display: none;">
+                <h3>File Details:</h3>
+                <p>Name: <span id="fileNameDisplay"></span></p>
+                <p>Type: <span id="fileTypeDisplay"></span></p>
+                <p>Size: <span id="fileSizeDisplay"></span> bytes</p>
+            </div>
+
+            <button id="scan-button" onclick="performFileScan()" style="display: none;">Perform Security Scan</button>
+            <button class="back-button" onclick="goToPreviousStage()">Back</button>
+        </div>
+        
+        <div id="status-area">
+            <p id="status-message" class="status-idle">Please complete Stage 1.</p>
+        </div>
+    </div>
+
+    <!-- JavaScript (Logic/Interactivity) goes here within the <script> tags -->
+    <script>
+        let currentFile = null;
+
+        // --- Stage Management ---
+        function goToNextStage() {
+            const userId = document.getElementById('userId').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const statusMessage = document.getElementById('status-message');
+            const passwordStrength = document.getElementById('password-strength').className;
+
+            if (userId === "" || password === "") {
+                statusMessage.textContent = "Please enter both User ID and Password.";
+                statusMessage.className = "status-fail";
+                return;
+            }
+
+            if (passwordStrength === "status-weak") {
+                statusMessage.textContent = "Password is too weak. Please choose a stronger one.";
+                statusMessage.className = "status-fail";
+                return;
+            }
+
+            document.getElementById('stage-login').style.display = 'none';
+            document.getElementById('stage-file-upload').style.display = 'block';
+            statusMessage.textContent = "Authentication successful. Proceed to file analysis.";
+            statusMessage.className = "status-success";
+        }
+
+        function goToPreviousStage() {
+            document.getElementById('stage-login').style.display = 'block';
+            document.getElementById('stage-file-upload').style.display = 'none';
+            document.getElementById('status-message').textContent = "Returned to login stage.";
+            document.getElementById('status-message').className = "status-idle";
+        }
+
+        // --- Password Interactivity ---
+        function checkPasswordStrength() {
+            const password = document.getElementById('password').value;
+            const strengthMeter = document.getElementById('password-strength');
+            let strength = 0;
+
+            if (password.length > 7) strength += 1;
+            if (password.match(/[a-z]+/)) strength += 1;
+            if (password.match(/[A-Z]+/)) strength += 1;
+            if (password.match(/[0-9]+/)) strength += 1;
+            if (password.match(/[$&+,:;=?@#|'<>.^*()%!-]+/)) strength += 1;
+
+            if (strength < 2) {
+                strengthMeter.textContent = "Strength: Weak";
+                strengthMeter.className = "status-weak";
+            } else if (strength >= 2 && strength < 4) {
+                strengthMeter.textContent = "Strength: Medium";
+                strengthMeter.className = "status-medium";
+            } else if (strength >= 4) {
+                strengthMeter.textContent = "Strength: Strong";
+                strengthMeter.className = "status-strong";
+            } else {
+                strengthMeter.textContent = "Strength: N/A";
+                strengthMeter.className = "";
+            }
+        }
+
+        // --- File Interactivity & Security Simulation ---
+        function processFileSelection() {
+            const fileInput = document.getElementById('fileInput');
+            const scanButton = document.getElementById('scan-button');
+            const fileDetailsDiv = document.getElementById('fileDetails');
+            
+            // Get the first selected file
+            currentFile = fileInput.files[0]; 
+
+            if (currentFile) {
+                // Display file details using the File API
+                document.getElementById('fileNameDisplay').textContent = currentFile.name;
+                document.getElementById('fileTypeDisplay').textContent = currentFile.type || "N/A";
+                document.getElementById('fileSizeDisplay').textContent = currentFile.size;
+                
+                fileDetailsDiv.style.display = 'block';
+                scanButton.style.display = 'inline-block';
+                document.getElementById('status-message').textContent = `File selected. Ready to perform scan.`;
+            }
+        }
+
+        function performFileScan() {
+            const statusMessage = document.getElementById('status-message');
+            const scanButton = document.getElementById('scan-button');
+
+            if (!currentFile) return;
+
+            statusMessage.textContent = `Initiating cybersecurity analysis...`;
+            statusMessage.className = "status-processing";
+            scanButton.disabled = true; // Disable button during scan
+
+            // Simulate multi-step security analysis
+            setTimeout(() => {
+                statusMessage.textContent = `[1/3] Checking file hash against known threats...`;
+            }, 500);
+
+            setTimeout(() => {
+                statusMessage.textContent = `[2/3] Scanning file for malicious signatures...`;
+            }, 1500);
+            
+            setTimeout(() => {
+                // --- Simulated Security Logic ---
+                // A real cybersecurity scan checks file bytes for specific patterns (signatures)
+                // We simulate this by checking if the file name contains keywords or is over a certain size.
+                
+                const fileName = currentFile.name.toLowerCase();
+                const fileSize = currentFile.size; // in bytes
+
+                let isSecure = true;
+                let reason = "File passed all checks.";
+
+                if (fileName.includes('virus') || fileName.includes('malware')) {
+                    isSecure = false;
+                    reason = "File name flagged for potential malware keywords.";
+                } else if (fileSize > 5000000) { // Check if file is larger than 5MB
+                    isSecure = false;
+                    reason = "File is large, requires deeper sandbox analysis (simulated fail).";
+                }
+                // End Simulation Logic
+
+                if (isSecure) {
+                    statusMessage.textContent = `✅ [3/3] Analysis Complete: File is secure. ${reason}`;
+                    statusMessage.className = "status-success";
+                } else {
+                    statusMessage.textContent = `❌ WARNING: File flagged as insecure! ${reason}`;
+                    statusMessage.className = "status-fail";
+                }
+                
+                scanButton.disabled = false;
+                currentFile = null;
+                document.getElementById('fileDetails').style.display = 'none';
+
+            }, 3000); 
+        }
+    </script>
+
+</body>
+</html>
